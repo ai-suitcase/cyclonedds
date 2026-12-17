@@ -39,6 +39,7 @@ struct nn_interface {
   char *name;
 };
 
+bool ddsi_add_interfaces (struct ddsi_domaingv *gv, const char *names);
 int find_own_ip (struct ddsi_domaingv *gv);
 
 #if defined (__cplusplus)

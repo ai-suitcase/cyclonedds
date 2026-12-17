@@ -183,7 +183,11 @@ struct ddsi_domaingv {
   struct ddsi_guid ppguid_base;
 
   /* number of selected interfaces. */
+#if defined(__linux__) && defined(__GNUC__) && !defined(__cplusplus)
+  __extension__ _Atomic(int) n_interfaces;
+#else
   int n_interfaces;
+#endif
   struct nn_interface interfaces[MAX_XMIT_CONNS];
   /* whether we're using a link-local address (and therefore
      only listening to multicasts on that interface) */

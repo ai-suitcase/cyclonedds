@@ -523,3 +523,67 @@ int find_own_ip (struct ddsi_domaingv *gv)
   GVLOG (DDS_LC_CONFIG, "\n");
   return 1;
 }
+
+#if defined(__linux__) && defined(__GNUC__)
+static bool pending_interface (const struct ddsi_domaingv *gv, const char *name, size_t len)
+{
+  for (int i = 0; i < gv->n_interfaces; i++)
+    if (strlen (gv->interfaces[i].name) == len && !memcmp (name, gv->interfaces[i].name, len))
+      return false;
+  return len != 0;
+}
+
+// Single writer on the domain event queue. Published slots live until shutdown.
+bool ddsi_add_interfaces (struct ddsi_domaingv *gv, const char *names)
+{
+  size_t count, nq, *best;
+  struct nn_interface *ifs;
+  bool changed = false;
+  if (!gather_interfaces (gv, &count, &ifs, &nq, &best))
+    return false;
+  while (*names && gv->n_interfaces < MAX_XMIT_CONNS)
+  {
+    const size_t len = strcspn (names, ",");
+    if (pending_interface (gv, names, len))
+      for (size_t j = 0; j < count; j++)
+      {
+        struct nn_interface *p = &ifs[j];
+        if (!p->name || strlen (p->name) != len || memcmp (names, p->name, len) ||
+            p->loopback || p->link_local || p->loc.kind != NN_LOCATOR_KIND_UDPv4 ||
+            (p->loc.address[12] == 169 && p->loc.address[13] == 254))
+          continue;
+        const int n = gv->n_interfaces;
+        int k = 0;
+        while (k < n && gv->interfaces[k].if_index != p->if_index &&
+               memcmp (gv->interfaces[k].loc.address, p->loc.address, 16))
+          k++;
+        if (k != n)
+          continue;
+        gv->interfaces[n] = *p;
+        gv->interfaces[n].mc_capable = false;
+        const ddsi_tran_qos_t qos = { .m_purpose = DDSI_TRAN_QOS_XMIT_UC, .m_interface = &gv->interfaces[n] };
+        ddsi_tran_conn_t conn;
+        if (ddsi_factory_create_conn (&conn, gv->m_factory, 0, &qos) != DDS_RETCODE_OK)
+        {
+          gv->interfaces[n].name = NULL;
+          break;
+        }
+        p->name = NULL;
+        gv->xmit_conns[n] = conn;
+        gv->intf_xlocators[n].conn = conn;
+        gv->intf_xlocators[n].c = p->loc;
+        gv->n_interfaces = n + 1;
+        GVLOG (DDS_LC_INFO, "added unicast interface %s\n", gv->interfaces[n].name);
+        changed = true;
+        break;
+      }
+    names += len;
+    if (*names) names++;
+  }
+  for (size_t j = 0; j < count; j++)
+    ddsrt_free (ifs[j].name);
+  ddsrt_free (ifs);
+  ddsrt_free (best);
+  return changed;
+}
+#endif
