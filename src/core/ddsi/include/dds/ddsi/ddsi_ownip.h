@@ -39,7 +39,10 @@ struct nn_interface {
   char *name;
 };
 
+#if defined(__linux__) && defined(__GNUC__)
+bool ddsi_has_pending_interfaces (const struct ddsi_domaingv *gv, const char *names);
 bool ddsi_add_interfaces (struct ddsi_domaingv *gv, const char *names);
+#endif
 int find_own_ip (struct ddsi_domaingv *gv);
 
 #if defined (__cplusplus)

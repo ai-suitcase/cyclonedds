@@ -149,7 +149,8 @@ struct ddsi_domaingv {
      The only work around is to use a separate socket for sending.  It is
      rather sad that Cyclone needs to work around the bugs of the others,
      but it seems the only way to get the users what they expect. */
-#define MAX_XMIT_CONNS 4
+/* Eight external interfaces plus loopback and the iceoryx pseudo-interface. */
+#define MAX_XMIT_CONNS 10
   struct ddsi_tran_conn * xmit_conns[MAX_XMIT_CONNS];
   ddsi_xlocator_t intf_xlocators[MAX_XMIT_CONNS];
 

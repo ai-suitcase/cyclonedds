@@ -1978,6 +1978,8 @@ static void stop_all_xeventq_upto (struct ddsi_config_channel_listelem *chptr)
 
 #if defined(__linux__) && defined(__GNUC__)
 #include <stdlib.h>
+#define INTERFACE_REFRESH_INTERVAL DDS_SECS (5)
+
 static void refresh_interfaces (struct xevent *ev, void *arg, ddsrt_mtime_t now)
 {
   struct ddsi_domaingv *gv = arg;
@@ -1991,8 +1993,8 @@ static void refresh_interfaces (struct xevent *ev, void *arg, ddsrt_mtime_t now)
       spdp_write (pp);
     entidx_enum_participant_fini (&it);
   }
-  if (gv->n_interfaces < MAX_XMIT_CONNS)
-    resched_xevent_if_earlier (ev, ddsrt_mtime_add_duration (now, DDS_SECS (1)));
+  if (ddsi_has_pending_interfaces (gv, names))
+    resched_xevent_if_earlier (ev, ddsrt_mtime_add_duration (now, INTERFACE_REFRESH_INTERVAL));
   else
     delete_xevent (ev);
 }
@@ -2069,8 +2071,8 @@ int rtps_start (struct ddsi_domaingv *gv)
   if (gv->config.transport_selector == DDSI_TRANS_UDP &&
       gv->config.many_sockets_mode == DDSI_MSM_SINGLE_UNICAST &&
       gv->extmask.kind == NN_LOCATOR_KIND_INVALID &&
-      gv->n_interfaces < MAX_XMIT_CONNS && getenv ("CYCLONEDDS_DYNAMIC_INTERFACES"))
-    qxev_callback (gv->xevents, ddsrt_mtime_add_duration (ddsrt_time_monotonic (), DDS_SECS (1)), refresh_interfaces, gv);
+      ddsi_has_pending_interfaces (gv, getenv ("CYCLONEDDS_DYNAMIC_INTERFACES")))
+    qxev_callback (gv->xevents, ddsrt_mtime_add_duration (ddsrt_time_monotonic (), INTERFACE_REFRESH_INTERVAL), refresh_interfaces, gv);
 #endif
   return 0;
 }

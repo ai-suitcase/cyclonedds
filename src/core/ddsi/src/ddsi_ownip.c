@@ -533,6 +533,23 @@ static bool pending_interface (const struct ddsi_domaingv *gv, const char *name,
   return len != 0;
 }
 
+// Registrations are append-only: once every allowed name has a slot, no
+// further OS interface scans can add anything to this domain.
+bool ddsi_has_pending_interfaces (const struct ddsi_domaingv *gv, const char *names)
+{
+  if (!names || gv->n_interfaces >= MAX_XMIT_CONNS)
+    return false;
+  while (*names)
+  {
+    const size_t len = strcspn (names, ",");
+    if (pending_interface (gv, names, len))
+      return true;
+    names += len;
+    if (*names) names++;
+  }
+  return false;
+}
+
 // Single writer on the domain event queue. Published slots live until shutdown.
 bool ddsi_add_interfaces (struct ddsi_domaingv *gv, const char *names)
 {
