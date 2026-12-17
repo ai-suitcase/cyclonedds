@@ -487,6 +487,22 @@ int addrset_empty (const struct addrset *as)
   return isempty;
 }
 
+// Discovery already filters out remote loopback locators. Prefer an
+// admitted IPv4 loopback for unicast control traffic on this host, so
+// losing a secondary interface cannot strand SPDP or reliable ACKs.
+static const struct addrset_node *prefer_local_udp4 (const struct addrset *as, const struct addrset_node *fallback)
+{
+  if (fallback && fallback->loc.c.kind == NN_LOCATOR_KIND_UDPv4 && fallback->loc.c.address[12] != 127)
+  {
+    ddsrt_avl_citer_t it;
+    for (const struct addrset_node *n = ddsrt_avl_citer_first (&addrset_treedef, &as->ucaddrs, &it);
+         n; n = ddsrt_avl_citer_next (&it))
+      if (n->loc.c.kind == NN_LOCATOR_KIND_UDPv4 && n->loc.c.address[12] == 127)
+        return n;
+  }
+  return fallback;
+}
+
 int addrset_any_uc (const struct addrset *as, ddsi_xlocator_t *dst)
 {
   LOCK (as);
@@ -498,7 +514,7 @@ int addrset_any_uc (const struct addrset *as, ddsi_xlocator_t *dst)
   else
   {
     const struct addrset_node *n = ddsrt_avl_croot_non_empty (&addrset_treedef, &as->ucaddrs);
-    *dst = n->loc;
+    *dst = prefer_local_udp4 (as, n)->loc;
     UNLOCK (as);
     return 1;
   }
@@ -541,7 +557,7 @@ void addrset_any_uc_else_mc_nofail (const struct addrset *as, ddsi_xlocator_t *d
 #endif
   if (n)
   {
-    *dst = n->loc;
+    *dst = prefer_local_udp4 (as, n)->loc;
   }
   else
   {
